@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parvoz magnati</title>
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#17303a;--soft:#657b84;--line:#e4572e;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10212a;--card:#1a313c;--ink:#e8f0f2;--soft:#94aab2;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+main{max-width:440px;margin:auto;padding:28px 16px}
+#money{font-size:40px;font-weight:700}
+.soft{color:var(--soft)}
+.run{position:relative;height:74px;margin:14px 0;border-bottom:4px dashed var(--line);overflow:hidden}
+#plane{position:absolute;left:8px;bottom:8px;font-size:40px}
+.fly{animation:fly 1.2s ease-in}
+@keyframes fly{to{transform:translate(440px,-70px)}}
+.bar{height:10px;background:var(--card);border-radius:5px;overflow:hidden}
+#fill{height:100%;width:0;background:var(--line)}
+button{width:100%;border:0;border-radius:12px;font:inherit;color:var(--ink);background:var(--card);padding:12px 14px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;touch-action:manipulation}
+button:disabled{opacity:.45}
+#tap{justify-content:center;background:var(--ink);color:var(--bg);font-size:20px;padding:20px;margin:16px 0}
+small{display:block;color:var(--soft)}
+b.p{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<div id="money"></div>
+<div class="soft" id="stats"></div>
+<div class="run"><span id="plane">✈️</span></div>
+<div id="flight"></div>
+<div class="bar"><div id="fill"></div></div>
+<button id="tap">🎫 Chiptani tekshirish</button>
+<div id="shop"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const cities=['Toshkent','Samarqand','Istanbul','Dubay','Tokio','Nyu-York'];
+const items=[
+ {k:'desk',n:'🛄 Ro‘yxat peshtaxtasi',d:'Yo‘lovchilar o‘zi o‘tadi',base:50,g:1.6},
+ {k:'gate',n:'🛂 Tezkor nazorat',d:'Peshtaxtalar 25% tezroq',base:120,g:1.8},
+ {k:'hall',n:'🛋️ Kutish zali',d:'Chipta 25% qimmatroq',base:90,g:1.7},
+ {k:'city',n:'🌍 Yangi yo‘nalish',d:'Daromad ikki barobar',base:1000,g:6,max:5}
+];
+let s={money:0,desk:0,gate:0,hall:0,city:0,seats:0,time:Date.now()},part=0,welcome='';
+try{Object.assign(s,JSON.parse(localStorage.getItem('parvoz')||'{}'))}catch(e){}
+const ticket=()=>5*Math.pow(1.25,s.hall)*Math.pow(2,s.city);
+const rate=()=>s.desk*.5*Math.pow(1.25,s.gate);
+const size=()=>10+s.city*10;
+const cost=i=>Math.round(i.base*Math.pow(i.g,s[i.k]));
+const fmt=n=>n<1e3?''+Math.floor(n):n<1e6?(n/1e3).toFixed(1)+' ming':n<1e9?(n/1e6).toFixed(1)+' mln':(n/1e9).toFixed(1)+' mlrd';
+
+function board(n){
+  s.money+=n*ticket();s.seats+=n;
+  if(s.seats>=size()){
+    const flights=Math.floor(s.seats/size());
+    s.money+=flights*size()*ticket()*.5;s.seats%=size();
+    const p=$('plane');p.classList.remove('fly');void p.offsetWidth;p.classList.add('fly');
+  }
+}
+function away(){
+  const sec=Math.min((Date.now()-s.time)/1000,14400);
+  const gain=sec*rate()*ticket()*.75;
+  if(sec>60&&gain>0){s.money+=gain;welcome='Siz yo‘g‘ingizda +'+fmt(gain)+' so‘m'}
+  s.time=Date.now();
+}
+const buttons=items.map(i=>{
+  const b=document.createElement('button');
+  b.onclick=()=>{const c=cost(i);if(s.money<c||s[i.k]>=i.max)return;s.money-=c;s[i.k]++;draw();save()};
+  $('shop').appendChild(b);return b;
+});
+function draw(){
+  $('money').textContent=fmt(s.money)+' so‘m';
+  $('stats').textContent=welcome||`Chipta ${fmt(ticket())} so‘m, soniyasiga ${rate().toFixed(1)} yo‘lovchi`;
+  $('flight').textContent=`${cities[s.city]} reysi: ${s.seats}/${size()} o‘rin`;
+  $('fill').style.width=s.seats/size()*100+'%';
+  items.forEach((i,n)=>{
+    const full=s[i.k]>=i.max,b=buttons[n];
+    const html=`<span>${i.n} (${s[i.k]})<small>${i.d}</small></span><b class="p">${full?'To‘liq':fmt(cost(i))}</b>`;
+    if(b.dataset.h!==html){b.dataset.h=html;b.innerHTML=html}
+    b.disabled=full||s.money<cost(i);
+  });
+}
+function save(){s.time=Date.now();try{localStorage.setItem('parvoz',JSON.stringify(s))}catch(e){}}
+$('tap').onclick=()=>{welcome='';board(1);draw()};
+let last=Date.now();
+setInterval(()=>{
+  const now=Date.now(),dt=(now-last)/1000;last=now;
+  if(dt>60){away()}else{part+=rate()*dt;const n=Math.floor(part);if(n){part-=n;board(n)}}
+  draw();
+},100);
+setInterval(save,3000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else{away();last=Date.now()}});
+away();draw();
+</script>
+</body>
+</html>
